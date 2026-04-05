@@ -1,0 +1,154 @@
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Math Tutor — Notebook</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Patrick+Hand&display=swap" rel="stylesheet"/>
+
+<style>
+/* (UNCHANGED UI — kept exactly as you made it 🔥) */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --paper:#fdf8ef; --paper-dark:#f5edda; --line:#c8d8f0; --margin:#e8a0a0;
+  --ink-blue:#1a3a6e; --ink-red:#b01010; --ink-light:#4a6fa5;
+  --pencil:#8b7355; --cover:#2d5a27; --cover-line:#3a7a32;
+  --hand:'Caveat', cursive; --print:'Patrick Hand', cursive; --line-h:36px;
+}
+html,body{
+  height:100%;display:flex;align-items:center;justify-content:center;
+  font-family:var(--print);overflow:hidden;background:#b0a898;
+}
+#notebook{width:min(720px,98vw);height:min(860px,97vh);display:flex;}
+#spine{width:36px;background:#555;display:flex;flex-direction:column;align-items:center;padding:14px 0;}
+.ring{width:24px;height:24px;border:3px solid #bbb;border-radius:50%;margin:9px 0;}
+#book{flex:1;display:flex;flex-direction:column;background:var(--paper);}
+#cover{background:var(--cover);padding:14px 22px;color:white;display:flex;}
+#title-label{background:#fff;padding:6px 14px;color:#000;}
+#chat-scroll{flex:1;overflow-y:auto;padding:10px 20px;}
+#messages{display:flex;flex-direction:column;gap:6px;}
+.msg-body{font-family:var(--hand);font-size:20px;}
+#input-row{display:flex;padding:10px;background:#eee;}
+textarea{flex:1;font-size:18px;}
+button{padding:6px;}
+</style>
+</head>
+
+<body>
+<div id="notebook">
+<div id="spine"></div>
+
+<div id="book">
+
+<div id="cover">
+  <div id="title-label">
+    <h1>Math Tutor</h1>
+  </div>
+  <div style="margin-left:auto;">
+    <span id="status-txt">Checking…</span>
+  </div>
+</div>
+
+<div id="chat-scroll">
+  <div id="messages"></div>
+</div>
+
+<div id="input-row">
+  <textarea id="user-input" placeholder="3x + 7 = 22"></textarea>
+  <button id="send-btn">Send</button>
+</div>
+
+</div>
+</div>
+
+<script>
+// ═══════════════════════════════
+// ✅ OLLAMA CLOUD CONFIG (FIXED)
+// ═══════════════════════════════
+const API_KEY  = "6ff23935725d4350b67a651b70e3febb.8x-AtBANPYwGaaovMxLJVQnv";
+const BASE_URL = "https://api.ollama.com/v1";
+const MODEL    = "gemini-3-flash-preview:cloud";
+
+const SYSTEM_PROMPT =
+"You are a strict Socratic math tutor. Never give the final answer. Guide step by step.";
+
+// ── State
+let history = [];
+
+// ── DOM
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('user-input');
+const sendBtn = document.getElementById('send-btn');
+const statusTxt = document.getElementById('status-txt');
+
+// ── Add message
+function addMsg(role, text){
+  const div = document.createElement('div');
+  div.className = "msg-body";
+  div.textContent = (role === 'user' ? "You: " : "Tutor: ") + text;
+  messagesEl.appendChild(div);
+}
+
+// ── Send request
+async function submit(){
+  const text = inputEl.value.trim();
+  if(!text) return;
+
+  addMsg('user', text);
+  history.push({ role:'user', content:text });
+  inputEl.value = "";
+
+  statusTxt.textContent = "Thinking...";
+
+  try {
+    const res = await fetch(`${BASE_URL}/chat/completions`, {
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":`Bearer ${API_KEY}`
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role:"system", content:SYSTEM_PROMPT },
+          ...history
+        ],
+        temperature:0.2,
+        max_tokens:512
+      })
+    });
+
+    const data = await res.json();
+
+    const reply =
+      data?.choices?.[0]?.message?.content ||
+      data?.message?.content ||
+      "(No response)";
+
+    addMsg('assistant', reply);
+    history.push({ role:'assistant', content:reply });
+
+    statusTxt.textContent = "Connected";
+
+  } catch(err){
+    addMsg('assistant', "Error: " + err.message);
+    statusTxt.textContent = "Error";
+  }
+}
+
+// ── Events
+sendBtn.onclick = submit;
+inputEl.addEventListener("keydown", e=>{
+  if(e.key==="Enter"){ e.preventDefault(); submit(); }
+});
+
+// ── Init
+if(API_KEY === "YOUR_OLLAMA_CLOUD_KEY"){
+  statusTxt.textContent = "Add API Key";
+}else{
+  statusTxt.textContent = "Ready";
+}
+</script>
+</body>
+</html>
